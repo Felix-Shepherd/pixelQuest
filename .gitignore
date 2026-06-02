@@ -1,0 +1,12 @@
+# Compiled
+main
+*.exe
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp

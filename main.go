@@ -1,0 +1,271 @@
+package main
+
+import (
+	"fmt"
+	"image"
+	"os"
+	"time"
+
+	"github.com/go-vgo/robotgo"
+	hook "github.com/robotn/gohook"
+)
+
+func imgColor(img *image.RGBA, x, y int) string {
+	c := img.RGBAAt(x, y)
+	return fmt.Sprintf("%02x%02x%02x", c.R, c.G, c.B)
+}
+
+var dif int = 66
+var run int = 0
+
+//edge: 000000
+//border inner 4c4c4c
+
+func main() {
+	fmt.Print("started \n")
+
+	robotgo.ActiveName("roblox")
+	//getElementsPos()
+	go exit()
+	setScale()
+	fmt.Print("scale set \n")
+	setHpPos()
+	fmt.Print("hp set \n")
+	// setMpPos()
+	// fmt.Print("mp set \n")
+
+	go checkHealth()
+	fmt.Print("heltCheck started  \n")
+
+	// go manaManagement()
+	// fmt.Print("manaCheck started \n")
+	// go scanItems()
+	// fmt.Print("itemScanning started")
+
+	select {}
+
+}
+
+var color string
+
+var uiBorderLeft int = 0
+var uiBorderRight int = 0
+var uiBorderTop int = 0
+var uiBorderBottom int = 0
+
+var HpX int
+var HpY int
+
+var MpX int
+var MpY int
+
+var borderColor string = "4c4c4c"
+var outerColor string = "000000"
+var uiBackGroundColor string = "191919"
+
+var healthColor string = "e3eef1"
+var outerHealthColor string = "de4647"
+
+var manaColor string = "ca0033"
+var outerManaColor string = ""
+
+var img *image.RGBA
+
+var healthHealRatio float32 = 0.8
+
+var healthBorderLeft int
+var healthBorderRight int
+
+var mpBoarderLeft int
+var mpBoarderRight int
+
+func setScale() {
+
+	pids, err := robotgo.FindIds("roblox")
+	if err != nil || len(pids) == 0 {
+		fmt.Println("roblox not found")
+		return
+	}
+	x, y, w, h := robotgo.GetBounds(pids[0])
+	winLeft := x
+	winTop := y
+	winRight := x + w
+	winBottom := y + h
+
+	fmt.Printf("window bounds - left: %d, top: %d, right: %d, bottom: %d\n", winLeft, winTop, winRight, winBottom)
+	cImg := robotgo.CaptureScreen()
+	img = robotgo.ToRGBA(cImg)
+	robotgo.FreeBitmap(cImg)
+
+	bottomScanStart := winTop + int(float64(winBottom-winTop)*0.93)
+	topScanStart := (winLeft + winRight) / 2
+
+	for x := winLeft; x <= winRight; x++ {
+		check := imgColor(img, x, bottomScanStart)
+		if check == borderColor && imgColor(img, x-1, bottomScanStart) == outerColor {
+			uiBorderLeft = x
+			break
+		}
+	}
+	for x := winRight - 1; x >= winLeft; x-- {
+		check := imgColor(img, x, bottomScanStart)
+		if check == borderColor && imgColor(img, x+1, bottomScanStart) == outerColor {
+			uiBorderRight = x
+			break
+		}
+	}
+	for y := winTop; y <= winBottom; y++ {
+		check := imgColor(img, topScanStart, y)
+		if check == borderColor && imgColor(img, topScanStart, y-1) == outerColor {
+			uiBorderTop = y
+			break
+		}
+	}
+	for y := winBottom; y >= winTop; y-- {
+		check := imgColor(img, topScanStart, y)
+		if check == borderColor && imgColor(img, topScanStart, y+1) == outerColor {
+			uiBorderBottom = y
+			break
+		}
+	}
+	//check
+	fmt.Printf("Borders - Left!: %d, Right!: %d, Top!: %d, Bottom!: %d\n", uiBorderLeft, uiBorderRight, uiBorderTop, uiBorderBottom)
+
+	if uiBorderBottom == 0 || uiBorderTop == 0 || uiBorderLeft == 0 || uiBorderRight == 0 {
+		fmt.Print("error finding borders: ")
+		uiBorderLeft, uiBorderRight, uiBorderTop, uiBorderBottom = 0, 0, 0, 0
+		time.Sleep(800 * time.Millisecond)
+		setScale()
+		return
+	}
+
+	// bottomScanStart i think. problem for tomorrow thoughm, allso loop works so thats cool
+
+	//ratio to hp point average: (0.235, 0.234)
+	// ratio is off. make test senarios with real border values to fix
+	// or use the bottom part of the bar that is not converd by text at any point(more reliable i think.) would not be hard to find eather.
+
+	fmt.Print(uiBorderLeft, uiBorderRight, uiBorderTop, uiBorderBottom, "\n")
+	//1,0,0,1
+
+	//make rest scaled from these positions
+	//make a function to check if the game is in focus
+	//eather make it so the function only runs once game is in foucs, or make it repeat of fail, or both actualy.
+
+	//b1002b bottom health
+}
+
+func setHpPos() {
+	startPosX, startPosY := uiBorderLeft, uiBorderTop
+outer:
+	for x := startPosX; x < uiBorderRight; x++ {
+		for y := startPosY; y < uiBorderBottom; y++ {
+			color = imgColor(img, x, y)
+			if color == outerHealthColor {
+				HpY = y
+				healthBorderLeft = x
+				for sx := x + 1; sx < uiBorderRight; sx++ {
+					if imgColor(img, sx, y) == uiBackGroundColor {
+						healthBorderRight = sx - 1
+						break outer
+					}
+				}
+			}
+		}
+	}
+	HpX = int(float32(healthBorderLeft) + (float32(healthBorderRight)-float32(healthBorderLeft))*healthHealRatio)
+	println("hp pos set")
+	println(HpX, HpY)
+	println("left:", healthBorderLeft, "right:", healthBorderRight, "mid:", HpX)
+
+}
+
+// rememeber to use a procent variable to dictate hp heal point
+
+func setMpPos() {
+
+}
+
+// make this return the values instead so it can be used for manna too, or dont ig i can also just cp this shit and
+//  cnage some values, that might even be better so i can optimise for futre projects instead of getting bogged on this one
+
+func checkHealth() {
+	for {
+		x, y := HpX, HpY
+		color = robotgo.GetPixelColor(x, y)
+		if color == "781f29" {
+			stop := make(chan bool, 1)
+			go enforce(stop)
+			for color != "c83647" {
+				robotgo.KeyPress("q")
+				fmt.Print("healed \n")
+				time.Sleep(20 * time.Millisecond)
+				color = robotgo.GetPixelColor(x, y)
+			}
+			stop <- true
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+}
+
+func enforce(stop chan bool) {
+	select {
+	case <-stop:
+		fmt.Print("killed")
+		return
+	case <-time.After(500 * time.Millisecond):
+		robotgo.KeyPress("r")
+		fmt.Print("returned \n")
+	}
+}
+func exit() {
+	hook.Register(hook.MouseDown, []string{}, func(e hook.Event) {
+		if e.Button == 3 {
+			os.Exit(0)
+		}
+	})
+	s := hook.Start()
+	<-hook.Process(s)
+}
+
+func scanItems() {
+	for {
+		mx, my := 1043, 794
+		mc := robotgo.GetPixelColor(mx, my)
+		if mc == "c07c2f" {
+			x1, y1 := 1096, 812
+			for range 4 {
+				check := robotgo.GetPixelColor(x1, y1)
+				if check == "856751" {
+					cx, cy := robotgo.Location()
+					doubbleClick(x1, y1)
+					robotgo.Move(cx, cy)
+				}
+				x1 += dif
+				time.Sleep(20 * time.Millisecond)
+			}
+		}
+	}
+}
+
+func doubbleClick(x, y int) {
+	robotgo.MoveClick(x, y)
+	time.Sleep(5 * time.Millisecond)
+	robotgo.MoveClick(x, y)
+}
+
+func manaManagement() {
+	for {
+		x2, y2 := 834, 1025
+		color1 := robotgo.GetPixelColor(x2, y2)
+		if color1 == "131314" {
+			robotgo.KeyPress("e")
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+}
+
+// func getElementsPos() {
+// 	screenHeight := robotgo.GetScreenRect().H
+// 	screenWidth := robotgo.GetScreenRect().W
+// 	fmt.Print(screenHeight, screenWidth)
