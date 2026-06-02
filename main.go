@@ -65,6 +65,7 @@ var uiBackGroundColor string = "191919"
 
 var healthColor string = "e3eef1"
 var outerHealthColor string = "de4647"
+var depleetedHealthColor string = ""
 
 var manaColor string = "ca0033"
 var outerManaColor string = ""
@@ -193,7 +194,7 @@ func checkHealth() {
 	for {
 		x, y := HpX, HpY
 		color = robotgo.GetPixelColor(x, y)
-		if color == "781f29" {
+		if color == depleetedHealthColor {
 			stop := make(chan bool, 1)
 			go enforce(stop)
 			for color != "c83647" {
