@@ -23,17 +23,13 @@ var run int = 0
 
 func main() {
 	fmt.Print("started \n")
-
 	robotgo.ActiveName("roblox")
-	//getElementsPos()
-	go exit()
-	setScale()
-	fmt.Print("scale set \n")
-	setHpPos()
-	fmt.Print("hp set \n")
-	// setMpPos()
-	// fmt.Print("mp set \n")
 
+	go exit()
+
+	// scan()
+
+	setScales()
 	go checkHealth()
 	fmt.Print("heltCheck started  \n")
 
@@ -44,6 +40,15 @@ func main() {
 
 	select {}
 
+}
+
+func setScales() {
+	setScale()
+	fmt.Print("scale set \n")
+	setHpPos()
+	fmt.Print("hp set \n")
+	// setMpPos()
+	// fmt.Print("mp set \n")
 }
 
 var color string
@@ -65,7 +70,7 @@ var uiBackGroundColor string = "191919"
 
 var healthColor string = "e3eef1"
 var outerHealthColor string = "de4647"
-var depleetedHealthColor string = ""
+var depleetedHealthColor string = "6c051d"
 
 var manaColor string = "ca0033"
 var outerManaColor string = ""
@@ -197,7 +202,7 @@ func checkHealth() {
 		if color == depleetedHealthColor {
 			stop := make(chan bool, 1)
 			go enforce(stop)
-			for color != "c83647" {
+			for color != healthColor {
 				robotgo.KeyPress("q")
 				fmt.Print("healed \n")
 				time.Sleep(20 * time.Millisecond)
@@ -264,6 +269,24 @@ func manaManagement() {
 		}
 		time.Sleep(300 * time.Millisecond)
 	}
+}
+
+func scan() {
+	hook.Register(hook.MouseDown, []string{}, func(e hook.Event) {
+		x, y := robotgo.Location()
+		if e.Button == 3 {
+			os.Exit(0)
+		}
+		if e.Button == 2 {
+			col := robotgo.GetPixelColor(x, y)
+			fmt.Print(col, "\n")
+		}
+		if e.Button == 1 {
+			fmt.Print(x, y, "\n")
+		}
+	})
+	s := hook.Start()
+	<-hook.Process(s)
 }
 
 // func getElementsPos() {
