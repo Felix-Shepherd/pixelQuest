@@ -68,11 +68,11 @@ var borderColor string = "4c4c4c"
 var outerColor string = "000000"
 var uiBackGroundColor string = "191919"
 
-var healthColor string = "e3eef1"
+var healthColor string = "ca0033"
 var outerHealthColor string = "de4647"
 var depleetedHealthColor string = "6c051d"
 
-var manaColor string = "ca0033"
+var manaColor string = ""
 var outerManaColor string = ""
 
 var img *image.RGBA
@@ -187,13 +187,15 @@ outer:
 }
 
 // rememeber to use a procent variable to dictate hp heal point
-
+// 
 func setMpPos() {
 
 }
 
+//IMPORTANT ADD CONDITION IF SETTINGS HP POS FAILS, RETRY
+
 // make this return the values instead so it can be used for manna too, or dont ig i can also just cp this shit and
-//  cnage some values, that might even be better so i can optimise for futre projects instead of getting bogged on this one
+//  cnage some values, that might even be beqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqtter so i can optimise for futre projects instead of getting bogged on this one
 
 func checkHealth() {
 	for {
@@ -205,8 +207,9 @@ func checkHealth() {
 			for color != healthColor {
 				robotgo.KeyPress("q")
 				fmt.Print("healed \n")
-				time.Sleep(20 * time.Millisecond)
+				time.Sleep(80 * time.Millisecond)
 				color = robotgo.GetPixelColor(x, y)
+
 			}
 			stop <- true
 			time.Sleep(100 * time.Millisecond)
@@ -224,6 +227,7 @@ func enforce(stop chan bool) {
 		fmt.Print("returned \n")
 	}
 }
+
 func exit() {
 	hook.Register(hook.MouseDown, []string{}, func(e hook.Event) {
 		if e.Button == 3 {
