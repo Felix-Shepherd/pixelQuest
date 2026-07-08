@@ -27,11 +27,11 @@ func main() {
 
 	go exit()
 
-	// scan()
+	scan()
 
-	setScales()
-	go checkHealth()
-	fmt.Print("heltCheck started  \n")
+	// setScales()
+	// go checkHealth()
+	// fmt.Print("heltCheck started  \n")
 
 	// go manaManagement()
 	// fmt.Print("manaCheck started \n")
@@ -144,7 +144,6 @@ func setScale() {
 		setScale()
 		return
 	}
-
 	// bottomScanStart i think. problem for tomorrow thoughm, allso loop works so thats cool
 
 	//ratio to hp point average: (0.235, 0.234)
@@ -159,6 +158,11 @@ func setScale() {
 	//eather make it so the function only runs once game is in foucs, or make it repeat of fail, or both actualy.
 
 	//b1002b bottom health
+}
+
+
+func getInvPos(){
+	
 }
 
 func setHpPos() {
@@ -189,7 +193,7 @@ outer:
 // rememeber to use a procent variable to dictate hp heal point
 // 
 func setMpPos() {
-
+// should legit be the same as hp check just with different vals
 }
 
 //IMPORTANT ADD CONDITION IF SETTINGS HP POS FAILS, RETRY
