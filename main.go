@@ -25,11 +25,12 @@ func main() {
 	fmt.Print("started \n")
 	robotgo.ActiveName("roblox")
 
-	go exit()
+	// go exit()
 
 	scan()
 
 	// setScales()
+	// getInvPos()
 	// go checkHealth()
 	// fmt.Print("heltCheck started  \n")
 
@@ -84,6 +85,11 @@ var healthBorderRight int
 
 var mpBoarderLeft int
 var mpBoarderRight int
+
+var invLeft int
+var invRight int
+var invTop int
+var invBottom int
 
 func setScale() {
 
@@ -153,16 +159,93 @@ func setScale() {
 	fmt.Print(uiBorderLeft, uiBorderRight, uiBorderTop, uiBorderBottom, "\n")
 	//1,0,0,1
 
-	//make rest scaled from these positions
+	//make rest® scaled from these positions
 	//make a function to check if the game is in focus
 	//eather make it so the function only runs once game is in foucs, or make it repeat of fail, or both actualy.
 
 	//b1002b bottom health
 }
 
+func shotgunScan() {}
 
-func getInvPos(){
-	
+// just make this scan from ui border to ui border looking for invUi inner bottom left pixle. make it use bitmap, that user has to trigger themselves when inv is open.
+// 7f3b00 --bottomL inv color (slighlyh darkened compared to the other shit)
+func getInvPos() {
+
+	cImg := robotgo.CaptureScreen()
+	img = robotgo.ToRGBA(cImg)
+	robotgo.FreeBitmap(cImg)
+
+	pointX := uiBorderRight
+	pointY := uiBorderTop
+scanLoop:
+	for pointY > 0 {
+		for pointX > uiBorderLeft {
+			if imgColor(img, pointX, pointY) == "7f3b00" {
+				if imgColor(img, pointX+1, pointY) == "000000" {
+
+					print(pointX, " here ", pointY)
+					break scanLoop
+
+				}
+				println("found")
+			}
+			pointX -= 1
+		}
+		pointY -= 1
+		pointX = uiBorderRight
+	}
+	testX := pointX
+	testY := pointY
+	//L
+	for {
+		if imgColor(img, testX, testY) == "000000" {
+			if imgColor(img, testX+1, testY) != "000000" {
+				invRight = testX
+				testX = pointX
+				break
+			}
+		}
+		testX += 1
+	}
+	// T
+	for {
+		if imgColor(img, testX, testY) == "000000" {
+			if imgColor(img, testX, testY+1) != "000000" {
+				invBottom = testY
+				testY = pointY
+				break
+			}
+		}
+		testY += 1
+	}
+
+	for {
+		if imgColor(img, testX, testY) == "000000" {
+			if imgColor(img, testX-1, testY) != "000000" {
+				invLeft = testX
+				testX = pointX
+				break
+			}
+		}
+		testX -= 1
+	}
+	for {
+		if imgColor(img, testX, testY) == "000000" {
+			if imgColor(img, testX-50, testY-1) != "000000" {
+				invTop = testY
+				break
+			}
+		}
+		testY -= 1
+
+	}
+	println("Inventory borders set")
+	println("Top:", invTop, "Bottom:", invBottom, "Left:", invLeft, "Right:", invRight)
+}
+
+func convertToCellpos() {
+
 }
 
 func setHpPos() {
@@ -191,9 +274,8 @@ outer:
 }
 
 // rememeber to use a procent variable to dictate hp heal point
-// 
 func setMpPos() {
-// should legit be the same as hp check just with different vals
+	// should legit be the same as hp check just with different vals
 }
 
 //IMPORTANT ADD CONDITION IF SETTINGS HP POS FAILS, RETRY
@@ -297,7 +379,9 @@ func scan() {
 	<-hook.Process(s)
 }
 
+//
 // func getElementsPos() {
 // 	screenHeight := robotgo.GetScreenRect().H
 // 	screenWidth := robotgo.GetScreenRect().W
 // 	fmt.Print(screenHeight, screenWidth)
+//
