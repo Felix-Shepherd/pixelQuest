@@ -25,12 +25,16 @@ func main() {
 	fmt.Print("started \n")
 	robotgo.ActiveName("roblox")
 
-	// go exit()
+	go exit()
 
-	scan()
+	setScales()
+	getInvPos()
+	getInvPos()
+	convertToCellpos()
+	getItemPos()
 
-	// setScales()
-	// getInvPos()
+	// scan()
+
 	// go checkHealth()
 	// fmt.Print("heltCheck started  \n")
 
@@ -90,6 +94,9 @@ var invLeft int
 var invRight int
 var invTop int
 var invBottom int
+
+var xs []int
+var ys []int
 
 func setScale() {
 
@@ -244,8 +251,103 @@ scanLoop:
 	println("Top:", invTop, "Bottom:", invBottom, "Left:", invLeft, "Right:", invRight)
 }
 
-func convertToCellpos() {
+var topCornerC1x int
+var topCornerC1y int
 
+// top and right side borderr color 60320d
+// top bottle 76513c
+func convertToCellpos() {
+topCornerFinder:
+	for x := invLeft; x < invRight; x++ {
+		for y := invTop; y < invBottom; y++ {
+			if imgColor(img, x, y) == "60320d" {
+				topCornerC1x = x
+				topCornerC1y = y
+				break topCornerFinder
+			}
+		}
+	}
+	// 4x 2y
+	var last string
+	var current string
+xCheck:
+	for x := topCornerC1x; x < invRight; x++ {
+		current = imgColor(img, x, topCornerC1y)
+		if current != last {
+			if current == "60320d" {
+				xs = append(xs, x)
+			} else {
+				xs = append(xs, x-1)
+			}
+		}
+		last = current
+		if len(xs) > 8 {
+			break xCheck
+		}
+	}
+	last = ""
+	inMargin := false
+	ys = append(ys, topCornerC1y)
+ycheck:
+	for y := topCornerC1y; y < invBottom; y++ {
+		current = imgColor(img, topCornerC1x, y)
+		if current == "bc6300" && !inMargin {
+			ys = append(ys, y-1)
+			inMargin = true
+		} else if current != "bc6300" && inMargin {
+			ys = append(ys, y)
+			inMargin = false
+		}
+		if len(ys) >= 4 {
+			break ycheck
+		}
+	}
+	fmt.Println("xs:  ", xs)
+	fmt.Println("ys:  ", ys)
+
+	var itemPositions [][]int
+
+	for col := 1; col+1 < len(xs); col += 2 {
+		left := xs[col] + 1
+		right := xs[col+1] - 1
+		if left > right {
+			continue
+		}
+
+		for row := 1; row+1 < len(ys); row += 2 {
+			top := ys[row] + 1
+			bottom := ys[row+1] - 1
+			if top > bottom {
+				continue
+			}
+
+		cellLoop:
+			for y := top; y <= bottom; y++ {
+				for x := left; x <= right; x++ {
+					if imgColor(img, x, y) == "76513c" {
+						itemPositions = append(itemPositions, []int{x, y})
+						break cellLoop
+					}
+				}
+			}
+		}
+	}
+	fmt.Println("1st cell: ")
+	//we gonna have to fix ys so we can use it to get the relative positioning of item top, since no shit we cant scan for it dumbass holy shit im retarded
+
+}
+
+// bc6300
+func getItemPos() {
+	for y := ys[0]; y <= ys[2]; y++ {
+		for x := xs[0]; x <= xs[1]; x++ {
+			if imgColor(img, x, y) == "76513c" {
+				fmt.Println("found item at:", x, y)
+				return
+			}
+		}
+	}
+	fmt.Println("no item found in first cell")
 }
 
 func setHpPos() {
