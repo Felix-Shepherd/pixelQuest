@@ -4,7 +4,13 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"slices"
 	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/app"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/widget"
 
 	"github.com/go-vgo/robotgo"
 	hook "github.com/robotn/gohook"
@@ -18,33 +24,79 @@ func imgColor(img *image.RGBA, x, y int) string {
 var dif int = 66
 var run int = 0
 
-//edge: 000000
-//border inner 4c4c4c
+// edge: 000000
+// border inner 4c4c4c
+var healthHealRatio float64 = 0.5
+var manaHealRatio float64 = 0.5
 
 func main() {
-	fmt.Print("started \n")
-	robotgo.ActiveName("roblox")
 
 	go exit()
+	a := app.New()
+	w := a.NewWindow("pixelQuest")
 
-	setScales()
-	getInvPos()
-	getInvPos()
-	convertToCellpos()
-	getItemPos()
+	healthLabel := widget.NewLabel(fmt.Sprintf("Health Heal ratio: %.0f%%", healthHealRatio*100))
+	manaLabel := widget.NewLabel(fmt.Sprintf("Mana Heal ratio: %.0f%%", manaHealRatio*100))
 
-	// scan()
+	healthSlider := widget.NewSlider(0, 100)
+	healthSlider.Value = healthHealRatio * 100
+	manaSlider := widget.NewSlider(0, 100)
+	manaSlider.Value = manaHealRatio * 100
 
-	// go checkHealth()
-	// fmt.Print("heltCheck started  \n")
+	healthSlider.OnChanged = func(v float64) {
+		healthHealRatio = v / 100
+		healthLabel.SetText(fmt.Sprintf("Health Heal ratio: %.0f%%", v))
 
-	// go manaManagement()
-	// fmt.Print("manaCheck started \n")
-	// go scanItems()
-	// fmt.Print("itemScanning started")
+	}
+	manaSlider.OnChanged = func(v float64) {
+		manaHealRatio = v / 100
+		manaLabel.SetText(fmt.Sprintf("Mana Heal ratio: %.0f%%", v))
+	}
 
-	select {}
+	healthNote := widget.NewLabel("heals when health drops below this threshold, needs some time to react so recomended to keet it above 20%")
+	manaNote := widget.NewLabel("heals when mana drops below this threshold")
 
+	healthRow := container.NewVBox(healthLabel, healthSlider, healthNote)
+	manaRow := container.NewVBox(manaLabel, manaSlider, manaNote)
+	healthRow.Hide()
+	manaRow.Hide()
+
+	healthCheck := widget.NewCheck("Auto Health Heal", func(checked bool) {
+		if checked {
+			healthRow.Show()
+		} else {
+			healthRow.Hide()
+		}
+	})
+	manaCheck := widget.NewCheck("Auto Mana Heal", func(checked bool) {
+		if checked {
+			manaRow.Show()
+		} else {
+			manaRow.Hide()
+		}
+	})
+
+	runBtn := widget.NewButton("Run Script", func() {
+		go func() {
+			robotgo.ActiveName("roblox")
+			setScales()
+			shotgunScan()
+
+			go watchResize()
+
+			if healthCheck.Checked {
+				go checkHealth()
+			}
+			if manaCheck.Checked {
+				go manaManagement()
+			}
+			go scanItems()
+		}()
+	})
+
+	w.SetContent(container.NewVBox(healthCheck, healthRow, manaCheck, manaRow, runBtn))
+	w.Resize(fyne.NewSize(500, 500))
+	w.ShowAndRun()
 }
 
 func setScales() {
@@ -82,10 +134,11 @@ var outerManaColor string = ""
 
 var img *image.RGBA
 
-var healthHealRatio float32 = 0.8
-
 var healthBorderLeft int
 var healthBorderRight int
+
+var winWidth int
+var winHeight int
 
 var mpBoarderLeft int
 var mpBoarderRight int
@@ -95,8 +148,13 @@ var invRight int
 var invTop int
 var invBottom int
 
+var foundInv bool = false
+
 var xs []int
 var ys []int
+var cellPositions [][]int
+var clickPositions [][]int
+var robloxPID int
 
 func setScale() {
 
@@ -105,7 +163,10 @@ func setScale() {
 		fmt.Println("roblox not found")
 		return
 	}
-	x, y, w, h := robotgo.GetBounds(pids[0])
+	robloxPID = pids[0]
+	x, y, w, h := robotgo.GetBounds(robloxPID)
+	winWidth = w
+	winHeight = h
 	winLeft := x
 	winTop := y
 	winRight := x + w
@@ -173,7 +234,30 @@ func setScale() {
 	//b1002b bottom health
 }
 
-func shotgunScan() {}
+func shotgunScan() {
+	scanY := uiBorderTop - (uiBorderBottom-uiBorderTop)/2
+	scanXEnd := uiBorderRight - (uiBorderRight-uiBorderLeft)/2
+
+	colors := []string{"6b3a0f", "98795c", "bc6300", "60320d"}
+
+	for !foundInv {
+		for x := uiBorderRight; x >= scanXEnd; x-- {
+			c := robotgo.GetPixelColor(x, scanY)
+			if slices.Contains(colors, c) {
+				foundInv = true
+				fmt.Println("found inv")
+				getInvPos()
+				convertToCellpos()
+				getItemPos()
+				formatPositions()
+				getPositions()
+
+				return
+			}
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
 
 // just make this scan from ui border to ui border looking for invUi inner bottom left pixle. make it use bitmap, that user has to trigger themselves when inv is open.
 // 7f3b00 --bottomL inv color (slighlyh darkened compared to the other shit)
@@ -298,7 +382,7 @@ ycheck:
 			ys = append(ys, y)
 			inMargin = false
 		}
-		if len(ys) >= 4 {
+		if len(ys) >= 5 {
 			break ycheck
 		}
 	}
@@ -334,7 +418,6 @@ ycheck:
 	}
 	fmt.Println("1st cell: ")
 	//we gonna have to fix ys so we can use it to get the relative positioning of item top, since no shit we cant scan for it dumbass holy shit im retarded
-
 }
 
 // bc6300
@@ -348,6 +431,41 @@ func getItemPos() {
 		}
 	}
 	fmt.Println("no item found in first cell")
+	//from first item pos, the distance on x axis is fixe, just the distance between xs[0] and xs[2], y is fixed too, same but down maybe, check this again in the morning
+}
+
+func formatPositions() {
+	numCols := len(xs) / 2
+	numRows := len(ys) / 2
+
+	cellPositions = make([][]int, 0, numCols*numRows)
+
+	for row := 0; row < numRows; row++ {
+		top := ys[row*2]
+		bottom := ys[row*2+1]
+
+		for col := 0; col < numCols; col++ {
+			left := xs[col*2]
+			right := xs[col*2+1]
+
+			cellPositions = append(cellPositions, []int{left, top, right, bottom})
+		}
+	}
+
+}
+
+func getPositions() {
+	clickPositions = make([][]int, 0, len(cellPositions))
+
+	for _, cell := range cellPositions {
+		left, top, right, bottom := cell[0], cell[1], cell[2], cell[3]
+
+		cx := left + int(float64(right-left)*0.8039)
+		cy := top + int(float64(bottom-top)*0.2245)
+
+		clickPositions = append(clickPositions, []int{cx, cy})
+	}
+
 }
 
 func setHpPos() {
@@ -368,7 +486,7 @@ outer:
 			}
 		}
 	}
-	HpX = int(float32(healthBorderLeft) + (float32(healthBorderRight)-float32(healthBorderLeft))*healthHealRatio)
+	HpX = int(float64(healthBorderLeft) + (float64(healthBorderRight)-float64(healthBorderLeft))*healthHealRatio)
 	println("hp pos set")
 	println(HpX, HpY)
 	println("left:", healthBorderLeft, "right:", healthBorderRight, "mid:", HpX)
@@ -416,6 +534,17 @@ func enforce(stop chan bool) {
 	}
 }
 
+func watchResize() {
+	for {
+		_, _, w, h := robotgo.GetBounds(robloxPID)
+		if w != winWidth || h != winHeight {
+			fmt.Println("window resized, exiting")
+			os.Exit(0)
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+}
+
 func exit() {
 	hook.Register(hook.MouseDown, []string{}, func(e hook.Event) {
 		if e.Button == 3 {
@@ -427,22 +556,22 @@ func exit() {
 }
 
 func scanItems() {
+	fmt.Println("scanItems started, positions:", len(clickPositions))
 	for {
-		mx, my := 1043, 794
-		mc := robotgo.GetPixelColor(mx, my)
-		if mc == "c07c2f" {
-			x1, y1 := 1096, 812
-			for range 4 {
-				check := robotgo.GetPixelColor(x1, y1)
-				if check == "856751" {
-					cx, cy := robotgo.Location()
-					doubbleClick(x1, y1)
-					robotgo.Move(cx, cy)
-				}
-				x1 += dif
-				time.Sleep(20 * time.Millisecond)
+		for i, pos := range clickPositions {
+			i += 1
+			cx, cy := pos[0], pos[1]
+			check := robotgo.GetPixelColor(cx, cy)
+			// fmt.Printf("  slot %d at (%d,%d): %s\n", i, cx, cy, check)
+			if check == "5b3323" {
+				// fmt.Printf("  clicking slot %d!\n", i)
+				mx, my := robotgo.Location()
+				doubbleClick(cx, cy)
+				robotgo.Move(mx, my)
+				time.Sleep(5 * time.Millisecond)
 			}
 		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 
@@ -482,7 +611,7 @@ func scan() {
 }
 
 //
-// func getElementsPos() {
+// func getElementsPos() {    ///edx diddyblud thought he could just devide the screen lmfao
 // 	screenHeight := robotgo.GetScreenRect().H
 // 	screenWidth := robotgo.GetScreenRect().W
 // 	fmt.Print(screenHeight, screenWidth)
