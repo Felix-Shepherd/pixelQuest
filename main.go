@@ -75,6 +75,7 @@ func main() {
 			manaRow.Hide()
 		}
 	})
+	itemPickupCheck := widget.NewCheck("Auto Item Pickup", nil)
 
 	runBtn := widget.NewButton("Run Script", func() {
 		go func() {
@@ -90,11 +91,13 @@ func main() {
 			if manaCheck.Checked {
 				go manaManagement()
 			}
-			go scanItems()
+			if itemPickupCheck.Checked {
+				go scanItems()
+			}
 		}()
 	})
 
-	w.SetContent(container.NewVBox(healthCheck, healthRow, manaCheck, manaRow, runBtn))
+	w.SetContent(container.NewVBox(healthCheck, healthRow, manaCheck, manaRow, itemPickupCheck, runBtn))
 	w.Resize(fyne.NewSize(500, 500))
 	w.ShowAndRun()
 }
@@ -518,6 +521,8 @@ func checkHealth() {
 
 			}
 			stop <- true
+			time.Sleep(100 * time.Millisecond)
+		} else {
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
