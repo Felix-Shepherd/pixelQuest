@@ -77,6 +77,10 @@ func main() {
 	})
 	itemPickupCheck := widget.NewCheck("Auto Item Pickup", nil)
 
+	scanBtn := widget.NewButton("Scan", func() {
+		go scan()
+	})
+
 	runBtn := widget.NewButton("Run Script", func() {
 		go func() {
 			robotgo.ActiveName("roblox")
@@ -97,7 +101,7 @@ func main() {
 		}()
 	})
 
-	w.SetContent(container.NewVBox(healthCheck, healthRow, manaCheck, manaRow, itemPickupCheck, runBtn))
+	w.SetContent(container.NewVBox(healthCheck, healthRow, manaCheck, manaRow, itemPickupCheck, scanBtn, runBtn))
 	w.Resize(fyne.NewSize(500, 500))
 	w.ShowAndRun()
 }
@@ -107,8 +111,8 @@ func setScales() {
 	fmt.Print("scale set \n")
 	setHpPos()
 	fmt.Print("hp set \n")
-	// setMpPos()
-	// fmt.Print("mp set \n")
+	setMpPos()
+	fmt.Print("mp set \n")
 }
 
 var color string
@@ -132,8 +136,8 @@ var healthColor string = "ca0033"
 var outerHealthColor string = "de4647"
 var depleetedHealthColor string = "6c051d"
 
-var manaColor string = ""
-var outerManaColor string = ""
+var manaColor string = "268ee2"
+var outerManaColor string = "5fabc4"
 
 var img *image.RGBA
 
@@ -498,7 +502,27 @@ outer:
 
 // rememeber to use a procent variable to dictate hp heal point
 func setMpPos() {
-	// should legit be the same as hp check just with different vals
+	startPosX, startPosY := uiBorderLeft, uiBorderTop
+outer:
+	for x := startPosX; x < uiBorderRight; x++ {
+		for y := startPosY; y < uiBorderBottom; y++ {
+			color = imgColor(img, x, y)
+			if color == outerManaColor {
+				MpY = y
+				mpBoarderLeft = x
+				for sx := x + 1; sx < uiBorderRight; sx++ {
+					if imgColor(img, sx, y) == uiBackGroundColor {
+						mpBoarderRight = sx - 1
+						break outer
+					}
+				}
+			}
+		}
+	}
+	MpX = int(float64(mpBoarderLeft) + (float64(mpBoarderRight)-float64(mpBoarderLeft))*manaHealRatio)
+	println("mp pos set")
+	println(MpX, MpY)
+	println("left:", mpBoarderLeft, "right:", mpBoarderRight, "mid:", MpX)
 }
 
 //IMPORTANT ADD CONDITION IF SETTINGS HP POS FAILS, RETRY
@@ -509,7 +533,7 @@ func setMpPos() {
 func checkHealth() {
 	for {
 		x, y := HpX, HpY
-		color = robotgo.GetPixelColor(x, y)
+		color := robotgo.GetPixelColor(x, y)
 		if color == depleetedHealthColor {
 			stop := make(chan bool, 1)
 			go enforce(stop)
@@ -588,12 +612,22 @@ func doubbleClick(x, y int) {
 
 func manaManagement() {
 	for {
-		x2, y2 := 834, 1025
-		color1 := robotgo.GetPixelColor(x2, y2)
-		if color1 == "131314" {
-			robotgo.KeyPress("e")
+		x, y := MpX, MpY
+		color := robotgo.GetPixelColor(x, y)
+		if color == outerManaColor {
+			stop := make(chan bool, 1)
+			go enforce(stop)
+			for color != manaColor {
+				robotgo.KeyPress("e")
+				fmt.Print("mana restored \n")
+				time.Sleep(80 * time.Millisecond)
+				color = robotgo.GetPixelColor(x, y)
+			}
+			stop <- true
+			time.Sleep(100 * time.Millisecond)
+		} else {
+			time.Sleep(100 * time.Millisecond)
 		}
-		time.Sleep(300 * time.Millisecond)
 	}
 }
 
