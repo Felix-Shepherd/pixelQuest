@@ -32,7 +32,7 @@ var manaHealRatio float64 = 0.5
 func main() {
 
 	go exit()
-	a := app.New()
+	a := app.NewWithID("io.github.felixshepherd.pixelquest")
 	w := a.NewWindow("pixelQuest")
 
 	healthLabel := widget.NewLabel(fmt.Sprintf("Health Heal ratio: %.0f%%", healthHealRatio*100))
